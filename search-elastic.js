@@ -28,30 +28,31 @@ async function search_elastic(options) {
     })
   }
 
+
   seneca.add('sys:search,cmd:add', async function (msg, reply) {
     if (null == msg.doc) {
-      return {
+      return reply(null, {
         ok: false,
         why: 'invalid-field',
         details: {
           path: ['doc'],
           why_exactly: 'required'
         }
-      }
+      })
     }
 
     const { doc } = msg
 
 
     if (null == typeof doc.id) {
-      return {
+      return reply(null, {
         ok: false,
         why: 'invalid-field',
         details: {
           path: ['doc', 'id'],
           why_exactly: 'required'
         }
-      }
+      })
     }
 
     const { id: doc_id } = doc
@@ -63,11 +64,16 @@ async function search_elastic(options) {
       index: SENECA_INDEX,
       type: SENECA_DOCTYPE,
       id: doc_id,
-      body
+      body,
+
+      // NOTE: Yes, "refresh" has to be a string:
+      // https://www.elastic.co/guide/en/elasticsearch/client/javascript-api/16.x/api-create.html
+      //
+      refresh: 'true'
     })
 
     if ('created' !== created.result) {
-      console.error(created.result)
+      console.error(created.result) // TODO: Proper logging.
       return reply(null, { ok: false })
     }
 
@@ -75,16 +81,17 @@ async function search_elastic(options) {
     return reply(null, { ok: true })
   })
 
+
   seneca.add('sys:search,cmd:search', async function (msg, reply) {
     if (null == msg.query) {
-      return {
+      return reply(null, {
         ok: false,
         why: 'invalid-field',
         details: {
           path: ['query'],
           why_exactly: 'required'
         }
-      }
+      })
     }
 
     const { query } = msg
@@ -96,6 +103,7 @@ async function search_elastic(options) {
     //
     //
     const out = await elastic_client.search({
+      index: SENECA_INDEX,
       q: query
     })
 
@@ -107,6 +115,44 @@ async function search_elastic(options) {
 
     return reply(null, { ok: true, data: { hits } })
   })
+
+
+  seneca.add('sys:search,cmd:remove', async function (msg, reply) {
+    if (null == msg.id) {
+      return reply(null, {
+        ok: false,
+        why: 'invalid-field',
+        details: {
+          path: ['id'],
+          why_exactly: 'required'
+        }
+      })
+    }
+
+    const { id: doc_id } = msg
+
+
+    const removed = await elastic_client.delete({
+      index: SENECA_INDEX,
+      type: SENECA_DOCTYPE,
+      id: doc_id
+    })
+
+    if ('deleted' !== removed.result) {
+      return reply(null, { ok: false, why: 'remove-failed' })
+    }
+
+
+    return reply(null, { ok: true })
+  })
+
+
+  /* NOTE: This is a workaround, because Seneca's "ready" event will currently
+   * trigger _before_ async plugins have finished their initialization. Listen
+   * to this event in order to safely continue operations against the
+   * Elasticsearch instance.
+   */
+  seneca.emit('plugin_ready:search-elastic')
 
 
   return
