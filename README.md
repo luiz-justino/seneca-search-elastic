@@ -3,7 +3,6 @@
 
 # seneca-search-elastic
 
-[![npm version](https://img.shields.io/npm/v/seneca-search-elastic.svg)](https://npmjs.com/package/seneca-search-elastic)
 [![build](https://github.com/senecajs/seneca-search-elastic/actions/workflows/build.yml/badge.svg)](https://github.com/senecajs/seneca-search-elastic/actions/workflows/build.yml)
 [![Known Vulnerabilities](https://snyk.io/test/github/senecajs/seneca-search-elastic/badge.svg)](https://snyk.io/test/github/senecajs/seneca-search-elastic)
 
